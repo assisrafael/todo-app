@@ -12,6 +12,8 @@ import {
   type Db,
 } from './db.js';
 import { Filters, parseFilter } from './views/Filters.js';
+import { ErrorMessage } from './views/ErrorMessage.js';
+import { validateTitle, MAX_TITLE_LENGTH } from './validation.js';
 import { Layout } from './views/Layout.js';
 import { TodoEdit } from './views/TodoEdit.js';
 import { TodoCount } from './views/TodoCount.js';
@@ -53,9 +55,17 @@ export function createApp(deps: Partial<Deps> = {}) {
           hx-swap="beforeend"
           hx-on--after-request="if (event.detail.successful) this.reset()"
         >
-          <input type="text" name="title" placeholder="What needs to be done?" autofocus required />
+          <input
+            type="text"
+            name="title"
+            placeholder="What needs to be done?"
+            maxlength={MAX_TITLE_LENGTH}
+            autofocus
+            required
+          />
           <button type="submit">Add</button>
         </form>
+        <ErrorMessage />
         <TodoList todos={todos} />
         <footer>
           <TodoCount count={countActive(db)} />
@@ -67,11 +77,15 @@ export function createApp(deps: Partial<Deps> = {}) {
 
   app.post('/todos', async (c) => {
     const body = await c.req.parseBody();
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
-    if (!title) return c.text('Title is required', 400);
+    const result = validateTitle(body.title);
+    if (!result.ok) {
+      c.header('HX-Retarget', '#error');
+      c.header('HX-Reswap', 'outerHTML');
+      return c.html(<ErrorMessage message={result.error} />, 422);
+    }
     return c.html(
       <>
-        <TodoItem todo={createTodo(db, title)} />
+        <TodoItem todo={createTodo(db, result.title)} />
         <TodoCount count={countActive(db)} oob />
       </>,
       201,
@@ -106,9 +120,13 @@ export function createApp(deps: Partial<Deps> = {}) {
     const id = Number(c.req.param('id'));
     if (!getTodo(db, id)) return c.text('Not found', 404);
     const body = await c.req.parseBody();
-    const title = typeof body.title === 'string' ? body.title.trim() : '';
-    if (!title) return c.text('Title is required', 400);
-    return c.html(<TodoItem todo={updateTodoTitle(db, id, title)!} />);
+    const result = validateTitle(body.title);
+    if (!result.ok) {
+      c.header('HX-Retarget', `#error-${id}`);
+      c.header('HX-Reswap', 'outerHTML');
+      return c.html(<ErrorMessage id={`error-${id}`} message={result.error} />, 422);
+    }
+    return c.html(<TodoItem todo={updateTodoTitle(db, id, result.title)!} />);
   });
 
   app.delete('/todos/:id', (c) => {

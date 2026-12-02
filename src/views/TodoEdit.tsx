@@ -1,4 +1,6 @@
 import type { Todo } from '../db.js';
+import { MAX_TITLE_LENGTH } from '../validation.js';
+import { ErrorMessage } from './ErrorMessage.js';
 
 export function TodoEdit({ todo }: { todo: Todo }) {
   const target = `#todo-${todo.id}`;
@@ -15,6 +17,7 @@ export function TodoEdit({ todo }: { todo: Todo }) {
           name="title"
           value={todo.title}
           aria-label="Title"
+          maxlength={MAX_TITLE_LENGTH}
           required
           autofocus
           onfocus="this.setSelectionRange(this.value.length, this.value.length)"
@@ -24,6 +27,7 @@ export function TodoEdit({ todo }: { todo: Todo }) {
           hx-swap="outerHTML"
         />
       </form>
+      <ErrorMessage id={`error-${todo.id}`} />
     </li>
   );
 }

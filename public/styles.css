@@ -269,3 +269,14 @@ footer {
 #filters a.selected {
   border-color: currentColor;
 }
+
+.error {
+  color: #b00020;
+  min-height: 1.2em;
+  margin: 0.25rem 0;
+}
+
+.error:empty {
+  min-height: 0;
+  margin: 0;
+}

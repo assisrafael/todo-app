@@ -9,6 +9,7 @@ export function Layout({ title = 'Todos', children }: { title?: string; children
         <title>{title}</title>
         <link rel="stylesheet" href="/static/styles.css" />
         <script src="/static/htmx.min.js"></script>
+        <script src="/static/app.js" defer></script>
       </head>
       <body>
         <main>{children}</main>
