@@ -1,19 +1,22 @@
-import { Hono } from 'hono'
-import { serveStatic } from '@hono/node-server/serve-static'
-import { createDb, createTodo, listTodos, type Db } from './db.js'
-import { Layout } from './views/Layout.js'
-import { TodoItem } from './views/TodoItem.js'
-import { TodoList } from './views/TodoList.js'
+import { Hono } from 'hono';
+import { serveStatic } from '@hono/node-server/serve-static';
+import { createDb, createTodo, listTodos, type Db } from './db.js';
+import { Layout } from './views/Layout.js';
+import { TodoItem } from './views/TodoItem.js';
+import { TodoList } from './views/TodoList.js';
 
 export interface Deps {
-  db: Db
+  db: Db;
 }
 
 export function createApp(deps: Partial<Deps> = {}) {
-  const db = deps.db ?? createDb()
-  const app = new Hono()
+  const db = deps.db ?? createDb();
+  const app = new Hono();
 
-  app.use('/static/*', serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }))
+  app.use(
+    '/static/*',
+    serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }),
+  );
 
   app.get('/', (c) =>
     c.html(
@@ -31,14 +34,14 @@ export function createApp(deps: Partial<Deps> = {}) {
         <TodoList todos={listTodos(db)} />
       </Layout>,
     ),
-  )
+  );
 
   app.post('/todos', async (c) => {
-    const body = await c.req.parseBody()
-    const title = typeof body.title === 'string' ? body.title.trim() : ''
-    if (!title) return c.text('Title is required', 400)
-    return c.html(<TodoItem todo={createTodo(db, title)} />, 201)
-  })
+    const body = await c.req.parseBody();
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    if (!title) return c.text('Title is required', 400);
+    return c.html(<TodoItem todo={createTodo(db, title)} />, 201);
+  });
 
-  return app
+  return app;
 }
