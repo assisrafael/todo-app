@@ -82,3 +82,10 @@ export function countActive(db: Db): number {
     .get() as unknown as { n: number };
   return Number(row.n);
 }
+
+export function countCompleted(db: Db): number {
+  const row = db
+    .prepare('SELECT COUNT(*) AS n FROM todos WHERE completed = 1')
+    .get() as unknown as { n: number };
+  return Number(row.n);
+}

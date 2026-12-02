@@ -1,16 +1,20 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import {
   createDb,
+  clearCompleted,
   countActive,
+  countCompleted,
   createTodo,
   deleteTodo,
   getTodo,
   listTodos,
+  setAllCompleted,
   setCompleted,
   updateTodoTitle,
   type Db,
 } from './db.js';
+import { ClearCompleted, ToggleAll } from './views/BulkActions.js';
 import { Filters, parseFilter } from './views/Filters.js';
 import { ErrorMessage } from './views/ErrorMessage.js';
 import { validateTitle, MAX_TITLE_LENGTH } from './validation.js';
@@ -33,6 +37,23 @@ export function createApp(deps: Partial<Deps> = {}) {
     serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }),
   );
 
+  const counters = () => (
+    <>
+      <TodoCount count={countActive(db)} oob />
+      <ClearCompleted count={countCompleted(db)} oob />
+    </>
+  );
+
+  // The filter in effect is the one in the page URL htmx sends along.
+  const currentFilter = (c: Context) => {
+    try {
+      const url = new URL(c.req.header('HX-Current-URL') ?? '', 'http://localhost');
+      return parseFilter(url.searchParams.get('filter') ?? undefined);
+    } catch {
+      return parseFilter(undefined);
+    }
+  };
+
   app.get('/', (c) => {
     const filter = parseFilter(c.req.query('filter'));
     const todos = listTodos(db, filter);
@@ -43,6 +64,7 @@ export function createApp(deps: Partial<Deps> = {}) {
           <TodoList todos={todos} />
           <Filters selected={filter} oob />
           <TodoCount count={countActive(db)} oob />
+          <ClearCompleted count={countCompleted(db)} oob />
         </>,
       );
     }
@@ -66,10 +88,12 @@ export function createApp(deps: Partial<Deps> = {}) {
           <button type="submit">Add</button>
         </form>
         <ErrorMessage />
+        <ToggleAll />
         <TodoList todos={todos} />
         <footer>
           <TodoCount count={countActive(db)} />
           <Filters selected={filter} />
+          <ClearCompleted count={countCompleted(db)} />
         </footer>
       </Layout>,
     );
@@ -86,9 +110,29 @@ export function createApp(deps: Partial<Deps> = {}) {
     return c.html(
       <>
         <TodoItem todo={createTodo(db, result.title)} />
-        <TodoCount count={countActive(db)} oob />
+        {counters()}
       </>,
       201,
+    );
+  });
+
+  app.post('/todos/toggle-all', (c) => {
+    setAllCompleted(db, countActive(db) > 0);
+    return c.html(
+      <>
+        <TodoList todos={listTodos(db, currentFilter(c))} />
+        {counters()}
+      </>,
+    );
+  });
+
+  app.delete('/todos/completed', (c) => {
+    clearCompleted(db);
+    return c.html(
+      <>
+        <TodoList todos={listTodos(db, currentFilter(c))} />
+        {counters()}
+      </>,
     );
   });
 
@@ -99,7 +143,7 @@ export function createApp(deps: Partial<Deps> = {}) {
     return c.html(
       <>
         <TodoItem todo={updated} />
-        <TodoCount count={countActive(db)} oob />
+        {counters()}
       </>,
     );
   });
@@ -131,7 +175,7 @@ export function createApp(deps: Partial<Deps> = {}) {
 
   app.delete('/todos/:id', (c) => {
     if (!deleteTodo(db, Number(c.req.param('id')))) return c.text('Not found', 404);
-    return c.html(<TodoCount count={countActive(db)} oob />);
+    return c.html(counters());
   });
 
   return app;

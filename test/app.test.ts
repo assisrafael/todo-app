@@ -74,7 +74,7 @@ test('POST /todos/:id/toggle flips completed both ways and persists', async () =
   assert.match(await (await a.request('/')).text(), /class="completed"/);
   res = await a.request('/todos/1/toggle', { method: 'POST' });
   html = await res.text();
-  assert.doesNotMatch(html, /completed|checked/);
+  assert.doesNotMatch(html, /class="completed"|checked/);
   assert.doesNotMatch(await (await a.request('/')).text(), /class="completed"/);
 });
 
@@ -250,4 +250,60 @@ test('add and toggle responses carry an oob counter', async () => {
   html = await (await a.request('/todos/1/toggle', { method: 'POST' })).text();
   assert.match(html, /<strong>2<\/strong> items left/);
   assert.match(html, /hx-swap-oob="true"/);
+});
+
+test('toggle-all completes everything when any is active, then reactivates', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  let html = await (await a.request('/todos/toggle-all', { method: 'POST', headers: hx })).text();
+  assert.match(html, /^<ul id="todo-list">/);
+  assert.equal((html.match(/<li /g) ?? []).length, 3);
+  assert.match(html, /<strong>0<\/strong> items left/);
+  assert.match(html, /id="clear-completed"(?![^>]*hidden)/);
+  html = await (await a.request('/todos/toggle-all', { method: 'POST', headers: hx })).text();
+  assert.match(html, /<strong>3<\/strong> items left/);
+  assert.match(html, /id="clear-completed" hidden/);
+});
+
+test('toggle-all respects the current filter from HX-Current-URL', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (
+    await a.request('/todos/toggle-all', {
+      method: 'POST',
+      headers: { ...hx, 'HX-Current-URL': 'http://localhost/?filter=active' },
+    })
+  ).text();
+  assert.doesNotMatch(html, /<li /); // all now completed, active filter shows none
+  assert.match(html, /<strong>0<\/strong> items left/);
+});
+
+test('DELETE /todos/completed removes completed and returns list, counter, button', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (
+    await a.request('/todos/completed', { method: 'DELETE', headers: hx })
+  ).text();
+  assert.match(html, /Open one/);
+  assert.match(html, /Open two/);
+  assert.doesNotMatch(html, /Done one/);
+  assert.match(html, /<strong>2<\/strong> items left/);
+  assert.match(html, /id="clear-completed" hidden/);
+});
+
+test('clear-completed button is hidden on load without completed todos, shown with them', async () => {
+  const { app: a, db } = createTestApp();
+  assert.match(await (await a.request('/')).text(), /id="clear-completed" hidden/);
+  seed(db);
+  const html = await (await a.request('/')).text();
+  assert.match(html, /id="toggle-all"/);
+  assert.match(html, /id="clear-completed"(?![^>]*hidden)/);
+});
+
+test('toggling a todo updates the clear-completed button out-of-band', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  await a.request('/todos/2/toggle', { method: 'POST' });
+  const html = await (await a.request('/todos/1/toggle', { method: 'POST' })).text();
+  assert.match(html, /id="clear-completed"[^>]*hx-swap-oob="true"/);
 });
