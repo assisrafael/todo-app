@@ -14,6 +14,7 @@ test('static assets are served', async () => {
 });
 
 test('GET / renders layout', async () => {
+  assert.equal((await app().request('/static/app.js')).status, 200);
   const res = await app().request('/');
   const html = await res.text();
   assert.match(html, /<h1>Todos<\/h1>/);
@@ -49,10 +50,17 @@ test('POST /todos returns only the new item fragment and persists it', async () 
   assert.match(await (await a.request('/')).text(), /id="todo-1"/);
 });
 
-test('POST /todos rejects an empty title with 400', async () => {
+test('POST /todos rejects empty and over-long titles with 422', async () => {
   const a = app();
-  assert.equal((await post(a, '   ')).status, 400);
-  assert.doesNotMatch(await (await a.request('/')).text(), /<li /);
+  const empty = await post(a, '   ');
+  assert.equal(empty.status, 422);
+  assert.equal(empty.headers.get('HX-Retarget'), '#error');
+  assert.match(await empty.text(), /id="error"[^>]*>Title cannot be empty/);
+  const long = await post(a, 'x'.repeat(201));
+  assert.equal(long.status, 422);
+  assert.match(await long.text(), /longer than 200/);
+  assert.equal((await post(a, 'x'.repeat(200))).status, 201);
+  assert.equal((await (await a.request('/')).text()).match(/<li /g)?.length, 1);
 });
 
 test('POST /todos/:id/toggle flips completed both ways and persists', async () => {
@@ -140,7 +148,7 @@ test('PUT /todos/:id updates the title, trims it and persists', async () => {
   assert.match(await (await a.request('/')).text(), /Buy bread/);
 });
 
-test('PUT /todos/:id rejects an empty title with 400 and 404s unknown ids', async () => {
+test('PUT /todos/:id rejects invalid titles with 422 and 404s unknown ids', async () => {
   const { app: a, db } = createTestApp();
   db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
   const put = (id: number, body: string) =>
@@ -149,7 +157,11 @@ test('PUT /todos/:id rejects an empty title with 400 and 404s unknown ids', asyn
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body,
     });
-  assert.equal((await put(1, 'title=+')).status, 400);
+  const empty = await put(1, 'title=+');
+  assert.equal(empty.status, 422);
+  assert.equal(empty.headers.get('HX-Retarget'), '#error-1');
+  assert.match(await empty.text(), /id="error-1"/);
+  assert.equal((await put(1, `title=${'x'.repeat(201)}`)).status, 422);
   assert.match(await (await a.request('/')).text(), /Buy milk/);
   assert.equal((await put(99, 'title=x')).status, 404);
 });
