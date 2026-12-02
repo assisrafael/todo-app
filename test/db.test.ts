@@ -114,3 +114,10 @@ test('countActive counts uncompleted todos', () => {
   setCompleted(db, a.id, true);
   assert.equal(countActive(db), 1);
 });
+
+test('updateTodoTitle changes the title', () => {
+  const db = createTestDb();
+  const a = createTodo(db, 'a');
+  assert.equal(updateTodoTitle(db, a.id, 'b')?.title, 'b');
+  assert.equal(updateTodoTitle(db, 999, 'x'), undefined);
+});
