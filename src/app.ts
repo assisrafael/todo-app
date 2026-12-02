@@ -1,8 +1,12 @@
 import { Hono } from 'hono'
+import { createDb, type Db } from './db.js'
 
-export type Deps = Record<string, never>
+export interface Deps {
+  db: Db
+}
 
-export function createApp(_deps: Deps = {}) {
+export function createApp(deps: Partial<Deps> = {}) {
+  const _db = deps.db ?? createDb()
   const app = new Hono()
 
   app.get('/', (c) =>
