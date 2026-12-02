@@ -102,3 +102,59 @@ test('TodoItem has an htmx delete button', async () => {
   const html = await (await a.request('/')).text();
   assert.match(html, /hx-delete="\/todos\/1"/);
 });
+
+test('GET /todos/:id/edit returns a prefilled edit form', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  const res = await a.request('/todos/1/edit');
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /hx-put="\/todos\/1"/);
+  assert.match(html, /value="Buy milk"/);
+  assert.match(html, /autofocus/);
+  assert.equal((await a.request('/todos/99/edit')).status, 404);
+});
+
+test('GET /todos/:id returns the normal item (cancel)', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  const html = await (await a.request('/todos/1')).text();
+  assert.match(html, /id="todo-1"/);
+  assert.match(html, /Buy milk/);
+  assert.equal((await a.request('/todos/99')).status, 404);
+});
+
+test('PUT /todos/:id updates the title, trims it and persists', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  const res = await a.request('/todos/1', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: 'title=++Buy+bread+',
+  });
+  assert.equal(res.status, 200);
+  assert.match(await res.text(), /Buy bread/);
+  assert.match(await (await a.request('/')).text(), /Buy bread/);
+});
+
+test('PUT /todos/:id rejects an empty title with 400 and 404s unknown ids', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  const put = (id: number, body: string) =>
+    a.request(`/todos/${id}`, {
+      method: 'PUT',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+  assert.equal((await put(1, 'title=+')).status, 400);
+  assert.match(await (await a.request('/')).text(), /Buy milk/);
+  assert.equal((await put(99, 'title=x')).status, 404);
+});
+
+test('TodoItem title enters edit mode on dblclick', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('x')").run();
+  const html = await (await a.request('/')).text();
+  assert.match(html, /hx-get="\/todos\/1\/edit"/);
+  assert.match(html, /hx-trigger="dblclick"/);
+});

@@ -11,7 +11,15 @@ export function TodoItem({ todo }: { todo: Todo }) {
         hx-swap="outerHTML"
         aria-label="Completed"
       />
-      <span class="title">{todo.title}</span>
+      <span
+        class="title"
+        hx-get={`/todos/${todo.id}/edit`}
+        hx-trigger="dblclick"
+        hx-target={`#todo-${todo.id}`}
+        hx-swap="outerHTML"
+      >
+        {todo.title}
+      </span>
       <button
         type="button"
         hx-delete={`/todos/${todo.id}`}

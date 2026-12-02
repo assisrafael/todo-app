@@ -7,9 +7,11 @@ import {
   getTodo,
   listTodos,
   setCompleted,
+  updateTodoTitle,
   type Db,
 } from './db.js';
 import { Layout } from './views/Layout.js';
+import { TodoEdit } from './views/TodoEdit.js';
 import { TodoItem } from './views/TodoItem.js';
 import { TodoList } from './views/TodoList.js';
 
@@ -55,6 +57,27 @@ export function createApp(deps: Partial<Deps> = {}) {
     const todo = getTodo(db, Number(c.req.param('id')));
     if (!todo) return c.text('Not found', 404);
     return c.html(<TodoItem todo={setCompleted(db, todo.id, !todo.completed)!} />);
+  });
+
+  app.get('/todos/:id/edit', (c) => {
+    const todo = getTodo(db, Number(c.req.param('id')));
+    if (!todo) return c.text('Not found', 404);
+    return c.html(<TodoEdit todo={todo} />);
+  });
+
+  app.get('/todos/:id', (c) => {
+    const todo = getTodo(db, Number(c.req.param('id')));
+    if (!todo) return c.text('Not found', 404);
+    return c.html(<TodoItem todo={todo} />);
+  });
+
+  app.put('/todos/:id', async (c) => {
+    const id = Number(c.req.param('id'));
+    if (!getTodo(db, id)) return c.text('Not found', 404);
+    const body = await c.req.parseBody();
+    const title = typeof body.title === 'string' ? body.title.trim() : '';
+    if (!title) return c.text('Title is required', 400);
+    return c.html(<TodoItem todo={updateTodoTitle(db, id, title)!} />);
   });
 
   app.delete('/todos/:id', (c) => {

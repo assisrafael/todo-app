@@ -226,3 +226,16 @@ a[aria-current='true'] {
     font-size: 1.5rem;
   }
 }
+
+li.editing form {
+  flex: 1;
+  margin: 0;
+}
+
+li.editing input[type='text'] {
+  width: 100%;
+}
+
+.title {
+  cursor: text;
+}
