@@ -1,4 +1,4 @@
-import type { Child } from 'hono/jsx'
+import type { Child } from 'hono/jsx';
 
 export function Layout({ title = 'Todos', children }: { title?: string; children?: Child }) {
   return (
@@ -14,5 +14,5 @@ export function Layout({ title = 'Todos', children }: { title?: string; children
         <main>{children}</main>
       </body>
     </html>
-  )
+  );
 }

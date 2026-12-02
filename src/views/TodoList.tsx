@@ -1,5 +1,5 @@
-import type { Todo } from '../db.js'
-import { TodoItem } from './TodoItem.js'
+import type { Todo } from '../db.js';
+import { TodoItem } from './TodoItem.js';
 
 export function TodoList({ todos }: { todos: Todo[] }) {
   return (
@@ -8,5 +8,5 @@ export function TodoList({ todos }: { todos: Todo[] }) {
         <TodoItem todo={todo} />
       ))}
     </ul>
-  )
+  );
 }
