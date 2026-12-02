@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { createDb, createTodo, listTodos, type Db } from './db.js';
+import { createDb, createTodo, getTodo, listTodos, setCompleted, type Db } from './db.js';
 import { Layout } from './views/Layout.js';
 import { TodoItem } from './views/TodoItem.js';
 import { TodoList } from './views/TodoList.js';
@@ -41,6 +41,12 @@ export function createApp(deps: Partial<Deps> = {}) {
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     if (!title) return c.text('Title is required', 400);
     return c.html(<TodoItem todo={createTodo(db, title)} />, 201);
+  });
+
+  app.post('/todos/:id/toggle', (c) => {
+    const todo = getTodo(db, Number(c.req.param('id')));
+    if (!todo) return c.text('Not found', 404);
+    return c.html(<TodoItem todo={setCompleted(db, todo.id, !todo.completed)!} />);
   });
 
   return app;

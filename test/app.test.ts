@@ -54,3 +54,31 @@ test('POST /todos rejects an empty title with 400', async () => {
   assert.equal((await post(a, '   ')).status, 400);
   assert.doesNotMatch(await (await a.request('/')).text(), /<li /);
 });
+
+test('POST /todos/:id/toggle flips completed both ways and persists', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  let res = await a.request('/todos/1/toggle', { method: 'POST' });
+  assert.equal(res.status, 200);
+  let html = await res.text();
+  assert.match(html, /^<li id="todo-1" class="completed"/);
+  assert.match(html, /checked/);
+  assert.match(await (await a.request('/')).text(), /class="completed"/);
+  res = await a.request('/todos/1/toggle', { method: 'POST' });
+  html = await res.text();
+  assert.doesNotMatch(html, /completed|checked/);
+  assert.doesNotMatch(await (await a.request('/')).text(), /class="completed"/);
+});
+
+test('TodoItem has an htmx toggle checkbox', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('x')").run();
+  const html = await (await a.request('/')).text();
+  assert.match(html, /hx-post="\/todos\/1\/toggle"/);
+  assert.match(html, /hx-target="#todo-1"/);
+  assert.match(html, /hx-swap="outerHTML"/);
+});
+
+test('POST /todos/:id/toggle returns 404 for an unknown id', async () => {
+  assert.equal((await app().request('/todos/99/toggle', { method: 'POST' })).status, 404);
+});
