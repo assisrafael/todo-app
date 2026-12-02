@@ -1,14 +1,16 @@
 import { Hono } from 'hono'
 import { serveStatic } from '@hono/node-server/serve-static'
-import { createDb, type Db } from './db.js'
+import { createDb, createTodo, listTodos, type Db } from './db.js'
 import { Layout } from './views/Layout.js'
+import { TodoItem } from './views/TodoItem.js'
+import { TodoList } from './views/TodoList.js'
 
 export interface Deps {
   db: Db
 }
 
 export function createApp(deps: Partial<Deps> = {}) {
-  const _db = deps.db ?? createDb()
+  const db = deps.db ?? createDb()
   const app = new Hono()
 
   app.use('/static/*', serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }))
@@ -17,9 +19,26 @@ export function createApp(deps: Partial<Deps> = {}) {
     c.html(
       <Layout>
         <h1>Todos</h1>
+        <form
+          hx-post="/todos"
+          hx-target="#todo-list"
+          hx-swap="beforeend"
+          hx-on--after-request="if (event.detail.successful) this.reset()"
+        >
+          <input type="text" name="title" placeholder="What needs to be done?" autofocus required />
+          <button type="submit">Add</button>
+        </form>
+        <TodoList todos={listTodos(db)} />
       </Layout>,
     ),
   )
+
+  app.post('/todos', async (c) => {
+    const body = await c.req.parseBody()
+    const title = typeof body.title === 'string' ? body.title.trim() : ''
+    if (!title) return c.text('Title is required', 400)
+    return c.html(<TodoItem todo={createTodo(db, title)} />, 201)
+  })
 
   return app
 }
