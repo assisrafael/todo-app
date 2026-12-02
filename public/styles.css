@@ -280,3 +280,7 @@ footer {
   min-height: 0;
   margin: 0;
 }
+
+#clear-completed[hidden] {
+  display: none;
+}
