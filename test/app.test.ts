@@ -1,9 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DatabaseSync } from 'node:sqlite'
-import { createApp } from './app.js'
+import { createTestApp } from './helpers.js'
 
-const app = () => createApp({ db: new DatabaseSync(':memory:') })
+const app = () => createTestApp().app
 
 test('static assets are served', async () => {
   const js = await app().request('/static/htmx.min.js')
