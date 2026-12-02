@@ -239,3 +239,33 @@ li.editing input[type='text'] {
 .title {
   cursor: text;
 }
+
+footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+#filters {
+  display: flex;
+  gap: 0.5rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+#filters li {
+  display: block;
+}
+
+#filters a {
+  padding: 0.1rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  text-decoration: none;
+}
+
+#filters a.selected {
+  border-color: currentColor;
+}

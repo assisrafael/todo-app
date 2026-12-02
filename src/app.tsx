@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import {
   createDb,
+  countActive,
   createTodo,
   deleteTodo,
   getTodo,
@@ -10,8 +11,10 @@ import {
   updateTodoTitle,
   type Db,
 } from './db.js';
+import { Filters, parseFilter } from './views/Filters.js';
 import { Layout } from './views/Layout.js';
 import { TodoEdit } from './views/TodoEdit.js';
+import { TodoCount } from './views/TodoCount.js';
 import { TodoItem } from './views/TodoItem.js';
 import { TodoList } from './views/TodoList.js';
 
@@ -28,8 +31,20 @@ export function createApp(deps: Partial<Deps> = {}) {
     serveStatic({ root: './public', rewriteRequestPath: (p) => p.replace(/^\/static/, '') }),
   );
 
-  app.get('/', (c) =>
-    c.html(
+  app.get('/', (c) => {
+    const filter = parseFilter(c.req.query('filter'));
+    const todos = listTodos(db, filter);
+    const isHtmx = c.req.header('HX-Request') === 'true';
+    if (isHtmx && c.req.header('HX-History-Restore-Request') !== 'true') {
+      return c.html(
+        <>
+          <TodoList todos={todos} />
+          <Filters selected={filter} oob />
+          <TodoCount count={countActive(db)} oob />
+        </>,
+      );
+    }
+    return c.html(
       <Layout>
         <h1>Todos</h1>
         <form
@@ -41,22 +56,38 @@ export function createApp(deps: Partial<Deps> = {}) {
           <input type="text" name="title" placeholder="What needs to be done?" autofocus required />
           <button type="submit">Add</button>
         </form>
-        <TodoList todos={listTodos(db)} />
+        <TodoList todos={todos} />
+        <footer>
+          <TodoCount count={countActive(db)} />
+          <Filters selected={filter} />
+        </footer>
       </Layout>,
-    ),
-  );
+    );
+  });
 
   app.post('/todos', async (c) => {
     const body = await c.req.parseBody();
     const title = typeof body.title === 'string' ? body.title.trim() : '';
     if (!title) return c.text('Title is required', 400);
-    return c.html(<TodoItem todo={createTodo(db, title)} />, 201);
+    return c.html(
+      <>
+        <TodoItem todo={createTodo(db, title)} />
+        <TodoCount count={countActive(db)} oob />
+      </>,
+      201,
+    );
   });
 
   app.post('/todos/:id/toggle', (c) => {
     const todo = getTodo(db, Number(c.req.param('id')));
     if (!todo) return c.text('Not found', 404);
-    return c.html(<TodoItem todo={setCompleted(db, todo.id, !todo.completed)!} />);
+    const updated = setCompleted(db, todo.id, !todo.completed)!;
+    return c.html(
+      <>
+        <TodoItem todo={updated} />
+        <TodoCount count={countActive(db)} oob />
+      </>,
+    );
   });
 
   app.get('/todos/:id/edit', (c) => {
@@ -82,7 +113,7 @@ export function createApp(deps: Partial<Deps> = {}) {
 
   app.delete('/todos/:id', (c) => {
     if (!deleteTodo(db, Number(c.req.param('id')))) return c.text('Not found', 404);
-    return c.body('', 200);
+    return c.html(<TodoCount count={countActive(db)} oob />);
   });
 
   return app;
