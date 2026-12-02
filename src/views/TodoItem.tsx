@@ -12,6 +12,15 @@ export function TodoItem({ todo }: { todo: Todo }) {
         aria-label="Completed"
       />
       <span class="title">{todo.title}</span>
+      <button
+        type="button"
+        hx-delete={`/todos/${todo.id}`}
+        hx-target={`#todo-${todo.id}`}
+        hx-swap="outerHTML"
+        aria-label="Delete"
+      >
+        Delete
+      </button>
     </li>
   );
 }

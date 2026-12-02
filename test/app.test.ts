@@ -82,3 +82,23 @@ test('TodoItem has an htmx toggle checkbox', async () => {
 test('POST /todos/:id/toggle returns 404 for an unknown id', async () => {
   assert.equal((await app().request('/todos/99/toggle', { method: 'POST' })).status, 404);
 });
+
+test('DELETE /todos/:id removes the todo, returns an empty 200 and persists', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
+  const res = await a.request('/todos/1', { method: 'DELETE' });
+  assert.equal(res.status, 200);
+  assert.equal(await res.text(), '');
+  assert.doesNotMatch(await (await a.request('/')).text(), /id="todo-1"/);
+});
+
+test('DELETE /todos/:id returns 404 for an unknown id', async () => {
+  assert.equal((await app().request('/todos/99', { method: 'DELETE' })).status, 404);
+});
+
+test('TodoItem has an htmx delete button', async () => {
+  const { app: a, db } = createTestApp();
+  db.prepare("INSERT INTO todos (title) VALUES ('x')").run();
+  const html = await (await a.request('/')).text();
+  assert.match(html, /hx-delete="\/todos\/1"/);
+});
