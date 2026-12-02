@@ -83,12 +83,15 @@ test('POST /todos/:id/toggle returns 404 for an unknown id', async () => {
   assert.equal((await app().request('/todos/99/toggle', { method: 'POST' })).status, 404);
 });
 
-test('DELETE /todos/:id removes the todo, returns an empty 200 and persists', async () => {
+test('DELETE /todos/:id removes the todo, returns only the counter and persists', async () => {
   const { app: a, db } = createTestApp();
   db.prepare("INSERT INTO todos (title) VALUES ('Buy milk')").run();
   const res = await a.request('/todos/1', { method: 'DELETE' });
   assert.equal(res.status, 200);
-  assert.equal(await res.text(), '');
+  const html = await res.text();
+  assert.doesNotMatch(html, /<li/);
+  assert.match(html, /id="todo-count" hx-swap-oob="true"/);
+  assert.match(html, /<strong>0<\/strong> items left/);
   assert.doesNotMatch(await (await a.request('/')).text(), /id="todo-1"/);
 });
 
@@ -157,4 +160,82 @@ test('TodoItem title enters edit mode on dblclick', async () => {
   const html = await (await a.request('/')).text();
   assert.match(html, /hx-get="\/todos\/1\/edit"/);
   assert.match(html, /hx-trigger="dblclick"/);
+});
+
+const seed = (db: ReturnType<typeof createTestApp>['db']) => {
+  db.prepare(
+    "INSERT INTO todos (title, completed) VALUES ('Open one', 0), ('Done one', 1), ('Open two', 0)",
+  ).run();
+};
+const hx = { 'HX-Request': 'true' };
+
+test('GET / shows counter with pluralization and marks the selected filter', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  let html = await (await a.request('/')).text();
+  assert.match(html, /<strong>2<\/strong> items left/);
+  assert.match(html, /<a href="\/" class="selected"/);
+  assert.match(html, /hx-get="\/\?filter=active"[^>]*hx-push-url="true"/);
+  assert.match(html, /hx-target="#todo-list"/);
+  db.prepare('DELETE FROM todos WHERE id = 3').run();
+  html = await (await a.request('/')).text();
+  assert.match(html, /<strong>1<\/strong> item left/);
+});
+
+test('GET /?filter=active deep link renders only active todos, selected', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (await a.request('/?filter=active')).text();
+  assert.match(html, /<html/);
+  assert.match(html, /Open one/);
+  assert.doesNotMatch(html, /Done one/);
+  assert.match(html, /class="selected"[^>]*hx-get="\/\?filter=active"/);
+});
+
+test('GET /?filter=completed deep link renders only completed todos', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (await a.request('/?filter=completed')).text();
+  assert.match(html, /Done one/);
+  assert.doesNotMatch(html, /Open one/);
+});
+
+test('unknown filter falls back to all', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (await a.request('/?filter=bogus')).text();
+  assert.match(html, /Open one/);
+  assert.match(html, /Done one/);
+});
+
+test('htmx filter request returns list fragment plus oob filters and counter', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  const html = await (await a.request('/?filter=completed', { headers: hx })).text();
+  assert.doesNotMatch(html, /<html/);
+  assert.match(html, /^<ul id="todo-list">/);
+  assert.match(html, /Done one/);
+  assert.doesNotMatch(html, /Open one/);
+  assert.match(html, /id="filters" hx-swap-oob="true"/);
+  assert.match(html, /class="selected"[^>]*hx-get="\/\?filter=completed"/);
+  assert.match(html, /id="todo-count" hx-swap-oob="true"/);
+});
+
+test('history restore request gets the full page', async () => {
+  const { app: a } = createTestApp();
+  const html = await (
+    await a.request('/?filter=active', { headers: { ...hx, 'HX-History-Restore-Request': 'true' } })
+  ).text();
+  assert.match(html, /<html/);
+});
+
+test('add and toggle responses carry an oob counter', async () => {
+  const { app: a, db } = createTestApp();
+  seed(db);
+  let html = await (await post(a, 'New')).text();
+  assert.match(html, /^<li id="todo-4"/);
+  assert.match(html, /id="todo-count" hx-swap-oob="true"[^>]*><strong>3<\/strong> items left/);
+  html = await (await a.request('/todos/1/toggle', { method: 'POST' })).text();
+  assert.match(html, /<strong>2<\/strong> items left/);
+  assert.match(html, /hx-swap-oob="true"/);
 });
